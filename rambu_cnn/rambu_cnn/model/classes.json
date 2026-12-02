@@ -1,0 +1,22 @@
+{
+  "ids": [
+    1,
+    2,
+    12,
+    13,
+    14,
+    17,
+    33,
+    34
+  ],
+  "names": [
+    "Batas kecepatan 30",
+    "Batas kecepatan 50",
+    "Jalan utama (prioritas)",
+    "Beri jalan (Yield)",
+    "Berhenti (Stop)",
+    "Dilarang masuk",
+    "Belok kanan",
+    "Belok kiri"
+  ]
+}

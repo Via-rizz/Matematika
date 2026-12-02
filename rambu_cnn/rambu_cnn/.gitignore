@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+data/
+history/
+gtsrb_extracted/
+*.zip
+.ipynb_checkpoints/
