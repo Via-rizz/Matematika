@@ -3,8 +3,6 @@
 Alur: pilih/unggah citra → resize/normalisasi → filtering (CLAHE+Gaussian) / segmentasi warna (HSV) →
 ekstraksi fitur (CNN, feature map) → latih/uji → klasifikasi + Grad-CAM → visualisasi & ekspor laporan.
 
-**Prototipe indikatif, bukan sertifikasi alat.** Detail matematika + skrip video: [MATEMATIKA.md](MATEMATIKA.md)
-
 ## Struktur
 ```
 app.py            dashboard Streamlit (5 tab, termasuk tab Matematika)
@@ -28,8 +26,6 @@ streamlit run app.py
 `train.py` menerima: folder dataset, **atau file ZIP langsung** (diekstrak otomatis), atau `--download`.
 Hanya *Training Images* yang dibutuhkan (split train/val/test dibuat sendiri, per track).
 
-## Google Colab
-Buka `colab_rambu.ipynb` dan jalankan sel dari atas ke bawah. Sel terakhir membuat `model.zip` untuk GitHub.
 
 ## Upload ke GitHub dan hosting (Streamlit Community Cloud, gratis)
 1. Latih model (Colab/lokal) sampai folder `model/` berisi `model.keras`, `classes.json`, `metrics.json`.

@@ -9,11 +9,29 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from PIL import Image
-import config, preprocess, dataset
+import config, preprocess, dataset, gdrive_data
+
+# =====================================================================
+#  >>> ISI LINK GOOGLE DRIVE (ZIP DATASET) DI SINI <<<
+#  Contoh: "https://drive.google.com/file/d/XXXXXXXXXXXX/view?usp=sharing"
+#  Pastikan berbagi: "Siapa saja yang memiliki link".
+# =====================================================================
+GDRIVE_URL = "https://drive.google.com/drive/folders/1xwpeDY9MALuJxT2EEjRvrOgMSSzK0n84?usp=sharing"
+# =====================================================================
 
 st.set_page_config(page_title="Klasifikasi Rambu - CNN Ringan", layout="wide")
 HIST_COLS = ["waktu", "sumber", "file", "prediksi_id", "prediksi_nama", "confidence",
              "label_benar_id", "benar", "tidak_yakin", "lat_pra_ms", "lat_infer_ms", "lat_total_ms"]
+
+
+def get_gdrive_url():
+    """Prioritas: konstanta GDRIVE_URL di atas, lalu st.secrets['GDRIVE_URL'] (opsional)."""
+    if GDRIVE_URL.strip():
+        return GDRIVE_URL.strip()
+    try:
+        return str(st.secrets.get("GDRIVE_URL", "")).strip()
+    except Exception:
+        return ""
 
 
 # ---------------------------------------------------------------- util
@@ -68,6 +86,29 @@ def run_pipeline(rgb, bundle):
     probs = bundle["model"](x, training=False).numpy()[0]
     t2 = time.perf_counter()
     return raw, proc, x, probs, (t1 - t0) * 1000, (t2 - t1) * 1000
+
+
+def get_dataset_root():
+    """Cari dataset lokal; jika belum ada dan GDRIVE_URL terisi, unduh otomatis dari Google Drive.
+    Mengembalikan (root, pesan_error)."""
+    root = dataset.find_root(config.DATA_DIR)
+    if root is not None:
+        return root, None
+    url = get_gdrive_url()
+    if not url:
+        return None, "no_url"
+    if st.session_state.get("gdrive_failed"):
+        return None, st.session_state["gdrive_failed"]
+    try:
+        with st.spinner("Mengunduh dataset dari Google Drive (sekali saja, bisa beberapa menit)..."):
+            gdrive_data.ensure_dataset(url, config.DATA_DIR)
+        root = dataset.find_root(config.DATA_DIR)
+        if root is None:
+            raise RuntimeError("Zip terunduh dan diekstrak, tetapi folder kelas (00000, 00001, ...) tidak ditemukan.")
+        return root, None
+    except Exception as e:
+        st.session_state["gdrive_failed"] = str(e)
+        return None, str(e)
 
 
 def build_report(metrics, hist, classes):
@@ -133,14 +174,24 @@ with tab1:
         if up:
             rgb, fname = np.asarray(Image.open(up).convert("RGB")), up.name
     else:
-        root = dataset.find_root(config.DATA_DIR)
+        root, err = get_dataset_root()
         if root is None:
-            st.info(f"Dataset tidak ditemukan di `{config.DATA_DIR}`. Gunakan opsi unggah.")
+            if err == "no_url":
+                st.info(f"Dataset tidak ditemukan di `{config.DATA_DIR}`. "
+                        "Isi `GDRIVE_URL` di bagian atas `app.py` untuk mengunduh dari Google Drive, atau gunakan opsi unggah.")
+            else:
+                st.error(f"Gagal menyiapkan dataset dari Google Drive: {err}")
+                if st.button("🔄 Coba unduh ulang"):
+                    st.session_state.pop("gdrive_failed", None)
+                    st.rerun()
         else:
             cid = st.selectbox("Kelas", ids, format_func=lambda c: f"{c}: {config.ALL_CLASSES[c]}")
             files = sorted(p for p in (root / f"{cid:05d}").glob("*.ppm"))
-            k = st.slider("Indeks gambar", 0, len(files) - 1, 0)
-            rgb, fname, true_default = np.asarray(Image.open(files[k]).convert("RGB")), files[k].name, cid
+            if not files:
+                st.warning(f"Tidak ada file .ppm untuk kelas {cid} di `{root}`.")
+            else:
+                k = st.slider("Indeks gambar", 0, max(len(files) - 1, 1), 0) if len(files) > 1 else 0
+                rgb, fname, true_default = np.asarray(Image.open(files[k]).convert("RGB")), files[k].name, cid
 
     if rgb is not None:
         H, W = rgb.shape[:2]
